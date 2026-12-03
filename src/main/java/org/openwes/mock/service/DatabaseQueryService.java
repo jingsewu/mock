@@ -1,13 +1,13 @@
 package org.openwes.mock.service;
 
 import lombok.RequiredArgsConstructor;
-import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 
 @Service
@@ -17,8 +17,6 @@ public class DatabaseQueryService {
     private final JdbcTemplate jdbcTemplate;
     private volatile Long countSku = 0L;
 
-    private List<Map<String, Object>> containers = null;
-
     public List<Map<String, Object>> querySku() {
         Long count = countSku();
         int skuNumber = new Random().nextInt(10, 100);
@@ -27,7 +25,23 @@ public class DatabaseQueryService {
         String sql = "SELECT warehouse_code as warehouseCode, owner_code as ownerCode, sku_code as skuCode " +
                 "FROM m_sku_main_data LIMIT " + skuNumber + " OFFSET " + randomOffset;
 
-        return jdbcTemplate.queryForList(sql);
+        return keepSameWarehouseAndOwner(jdbcTemplate.queryForList(sql));
+    }
+
+    /**
+     * An order may only contain SKUs belonging to the same warehouse and owner,
+     * otherwise WES rejects the whole order.
+     */
+    private List<Map<String, Object>> keepSameWarehouseAndOwner(List<Map<String, Object>> rows) {
+        if (rows.isEmpty()) {
+            return rows;
+        }
+        Object warehouseCode = rows.get(0).get("warehouseCode");
+        Object ownerCode = rows.get(0).get("ownerCode");
+        return rows.stream()
+                .filter(row -> Objects.equals(warehouseCode, row.get("warehouseCode"))
+                        && Objects.equals(ownerCode, row.get("ownerCode")))
+                .toList();
     }
 
     private Long countSku() {
@@ -60,8 +74,8 @@ public class DatabaseQueryService {
 
         String sql = "select t2.sku_code as skuCode,t2.owner_code as ownerCode,t2.warehouse_code as warehouseCode," +
                 "t1.available_qty from w_sku_batch_stock t1 inner join m_sku_main_data t2 on t1.sku_id = t2.id" +
-                " where t1.available_qty>0 LIMIT " + skuNumber + " OFFSET " + randomOffset + ";";
-        return jdbcTemplate.queryForList(sql);
+                " where t1.available_qty>0 and t1.warehouse_area_id>0 LIMIT " + skuNumber + " OFFSET " + randomOffset + ";";
+        return keepSameWarehouseAndOwner(jdbcTemplate.queryForList(sql));
     }
 
     public List<Map<String, Object>> queryInboundOrders() {
@@ -80,18 +94,13 @@ public class DatabaseQueryService {
         return jdbcTemplate.queryForList(detailSql, orderId);
     }
 
-    public synchronized List<Map<String, Object>> queryContainers() {
-
-        if (ObjectUtils.isNotEmpty(containers)) {
-            return containers;
-        }
-
+    public List<Map<String, Object>> queryContainers(String warehouseCode) {
         String containerSql = "SELECT id, container_code, container_spec_code, container_slots, " +
                 "empty_slot_num, warehouse_area_id, warehouse_logic_id " +
                 "FROM w_container " +
-                "WHERE container_status = 'OUT_SIDE' AND empty_slot_num > 0 ";
-        containers = jdbcTemplate.queryForList(containerSql);
-        return containers;
+                "WHERE container_status = 'OUT_SIDE' AND empty_slot_num > 0 AND warehouse_code = ? " +
+                "ORDER BY RAND() LIMIT 1";
+        return jdbcTemplate.queryForList(containerSql, warehouseCode);
     }
 
     public List<Map<String, Object>> queryAcceptOrders() {
@@ -109,33 +118,34 @@ public class DatabaseQueryService {
     }
 
     public List<Map<String, Object>> queryWarehouses() {
-        String sql = "SELECT warehouse_code as warehouseCode FROM m_warehouse_main_data LIMIT 1";
+        String sql = "SELECT warehouse_code as warehouseCode FROM m_warehouse_main_data ORDER BY id LIMIT 1";
         return jdbcTemplate.queryForList(sql);
     }
 
     public List<Map<String, Object>> queryFirstOwner() {
-        String sql = "SELECT * FROM m_owner_main_data LIMIT 1";
+        String sql = "SELECT * FROM m_owner_main_data ORDER BY id LIMIT 1";
         return jdbcTemplate.queryForList(sql);
     }
 
     public String queryFirstWarehouseCode() {
-        String sql = "SELECT warehouse_code as warehouseCode FROM m_warehouse_main_data LIMIT 1";
+        String sql = "SELECT warehouse_code as warehouseCode FROM m_warehouse_main_data ORDER BY id LIMIT 1";
         return jdbcTemplate.queryForObject(sql, String.class);
     }
 
     public Long queryFirstWarehouseAreaId() {
-        String sql = "SELECT id as id FROM w_warehouse_area LIMIT 1";
+        String sql = "SELECT id as id FROM w_warehouse_area ORDER BY id LIMIT 1";
         return jdbcTemplate.queryForObject(sql, Long.class);
     }
 
 
-    public List<Map<String, Object>> queryContainerSpecs() {
-        String sql = "SELECT container_spec_code as containerSpecCode FROM w_container_spec WHERE container_type = 'CONTAINER' LIMIT 1";
-        return jdbcTemplate.queryForList(sql);
+    public List<Map<String, Object>> queryContainerSpecs(String warehouseCode) {
+        String sql = "SELECT container_spec_code as containerSpecCode FROM w_container_spec " +
+                "WHERE container_type = 'CONTAINER' AND warehouse_code = ? LIMIT 1";
+        return jdbcTemplate.queryForList(sql, warehouseCode);
     }
 
     public Long querySkuBatchStockCount() {
-        String sql = "SELECT COUNT(id) FROM w_sku_batch_stock t1 WHERE t1.available_qty > 0 and t1.warehouse_area_id >1";
+        String sql = "SELECT COUNT(id) FROM w_sku_batch_stock t1 WHERE t1.available_qty > 0 and t1.warehouse_area_id >0";
         return jdbcTemplate.queryForObject(sql, Long.class);
     }
 

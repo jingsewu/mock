@@ -53,8 +53,10 @@ public class MockContainerArrivedScheduler {
                 boolean sentResult = sendArrived(containerCode, containerFace, destinations, taskCode);
                 ThreadUtils.sleep(100);
                 if (!sentResult) {
+                    // A station can only hold one container at a time; skip this task
+                    // but keep reporting the other tasks in the batch.
                     log.info("send arrived failed");
-                    return;
+                    continue;
                 }
             }
 
@@ -77,7 +79,7 @@ public class MockContainerArrivedScheduler {
 
         List<Long> stationIds = JsonUtils.string2List(JsonUtils.obj2String(destinations), Long.class);
 
-        Long stationId = stationIds.getFirst();
+        Long stationId = stationIds.get(0);
 
         WorkStationVO workStationVO = stationService.getWorkStationVO(stationId);
         if (workStationVO == null || workStationVO.getWorkStationStatus() == WorkStationStatusEnum.OFFLINE) {
@@ -101,17 +103,23 @@ public class MockContainerArrivedScheduler {
         locationCode = getLocationCode(workLocations);
         workLocationCode = getWorkLocationCode(workLocations);
 
+        // The station creates a dynamic work location slot for a robot shelf.
+        // It needs a non-empty, per-container location code plus level/bay, otherwise
+        // containers overwrite each other or the station throws NPE on unboxing null.
+        String resolvedLocationCode = StringUtils.hasText(locationCode) ? locationCode : containerCode;
         Map<String, Object> containerDetails = Map.of("containerCode", containerCode,
                 "face", containerFace,
                 "robotCode", "robot_1",
-                "locationCode", locationCode
+                "locationCode", resolvedLocationCode,
+                "level", 1,
+                "bay", 1
         );
 
         ArrayList<Object> objects = new ArrayList<>();
         objects.add(containerDetails);
 
         Map<String, Object> requestBody = Map.of("workLocationCode", workLocationCode,
-                "workStationId", stationIds.getFirst(),
+                "workStationId", stationIds.get(0),
                 "containerDetails", objects);
 
         return apiService.call("api/execute?apiType=CONTAINER_ARRIVE", requestBody);
@@ -141,7 +149,7 @@ public class MockContainerArrivedScheduler {
         for (WorkLocationExtend workLocation : workLocations) {
             if (workLocation != null && workLocation.isEnable()
                     && workLocation.getWorkLocationSlots() != null && !CollectionUtils.isEmpty(workLocation.getWorkLocationSlots())) {
-                WorkStationDTO.WorkLocationSlot workLocationSlot = workLocation.getWorkLocationSlots().getFirst();
+                WorkStationDTO.WorkLocationSlot workLocationSlot = workLocation.getWorkLocationSlots().get(0);
                 if (!StringUtils.isEmpty(workLocationSlot.getSlotCode())) {
                     return workLocationSlot.getSlotCode();
                 }

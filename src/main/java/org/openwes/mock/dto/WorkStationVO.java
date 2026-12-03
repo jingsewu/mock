@@ -134,6 +134,16 @@ public class WorkStationVO {
     @NoArgsConstructor
     public static class WorkLocationArea {
         private List<WorkLocationExtend> workLocationViews;
+        private List<ArrivedContainer> allContainers;
+        private List<ArrivedContainer> processingContainers;
+    }
+
+    @Data
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class ArrivedContainer {
+        private String containerCode;
+        private String processStatus;
     }
 
     @Data
@@ -142,7 +152,9 @@ public class WorkStationVO {
     @NoArgsConstructor
     public static class SkuArea {
         private String pickType;
+        private List<SkuTaskInfo> operationViews;
         private List<SkuTaskInfo> pickingViews;
+        private List<OperationTaskDTO> processingTasks;
 
         @Data
         @AllArgsConstructor

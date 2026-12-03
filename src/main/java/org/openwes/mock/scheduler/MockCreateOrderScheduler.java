@@ -55,7 +55,7 @@ public class MockCreateOrderScheduler {
             map.put("qtyRestocked", new Random().nextInt(1, 1000));
         }
 
-        String warehouseCode = result.getFirst().get("warehouseCode").toString();
+        String warehouseCode = result.get(0).get("warehouseCode").toString();
 
         Map<String, Object> requestBody = Map.of("customerOrderNo", UUID.randomUUID().toString(),
                 "lpnCode", UUID.randomUUID().toString(),
@@ -78,7 +78,7 @@ public class MockCreateOrderScheduler {
             map.put("qtyRequired", availableQty == 1 ? 1 : new Random().nextInt(1, 100));
         }
 
-        String warehouseCode = result.getFirst().get("warehouseCode").toString();
+        String warehouseCode = result.get(0).get("warehouseCode").toString();
 
         Map<String, Object> requestBody = Map.of("customerOrderNo", UUID.randomUUID().toString(),
                 "warehouseCode", warehouseCode,

@@ -66,7 +66,7 @@ public class MockOrderAcceptanceScheduler {
             return;
         }
 
-        Map<String, Object> detail = orderDetails.getFirst();
+        Map<String, Object> detail = orderDetails.get(0);
 
         Long detailId = (Long) detail.get("id");
         String skuCode = (String) detail.get("sku_code");
@@ -88,10 +88,10 @@ public class MockOrderAcceptanceScheduler {
             return;
         }
 
-        List<Map<String, Object>> containers = getRandomContainer();
+        List<Map<String, Object>> containers = getRandomContainer(warehouseCode);
         Map<String, Object> containerInfo = null;
         if (!containers.isEmpty()) {
-            containerInfo = containers.getFirst();
+            containerInfo = containers.get(0);
         }
 
         if (containerInfo == null) {
@@ -109,7 +109,7 @@ public class MockOrderAcceptanceScheduler {
         // Parse JSON array and find first available slot
         String containerSlotsJson = JsonUtils.obj2String(containerSlotsObj);
         List<Map> slots = JsonUtils.string2List(containerSlotsJson, Map.class);
-        targetContainerSlotCode = (String) slots.getFirst().get("containerSlotCode");
+        targetContainerSlotCode = (String) slots.get(0).get("containerSlotCode");
 
         // Use warehouse area and logic IDs as workstation fallback
         Long workStationId = (Long) containerInfo.get("warehouse_area_id");
@@ -143,9 +143,9 @@ public class MockOrderAcceptanceScheduler {
         apiService.call("inbound/plan/accept", acceptanceDetail);
     }
 
-    private List<Map<String, Object>> getRandomContainer() {
+    private List<Map<String, Object>> getRandomContainer(String warehouseCode) {
 
-        List<Map<String, Object>> containers = databaseQueryService.queryContainers();
+        List<Map<String, Object>> containers = databaseQueryService.queryContainers(warehouseCode);
 
         if (containers.isEmpty()) {
             return Collections.emptyList();

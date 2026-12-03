@@ -48,9 +48,16 @@ public class MockOrderPickingScheduler {
             CompletableFuture.runAsync(() -> {
 
                 WorkStationVO workStation = stationService.getWorkStationVO(workStationDTO.getId());
+                if (workStation == null) {
+                    return;
+                }
 
-                execute(workStation);
-                scanBarcode(workStation);
+                boolean hasProcessingTasks = workStation.getSkuArea() != null
+                        && !ObjectUtils.isEmpty(workStation.getSkuArea().getProcessingTasks());
+                execute(workStation, hasProcessingTasks);
+                if (hasProcessingContainers(workStation)) {
+                    scanBarcode(workStation);
+                }
 
             }, workStationExecutor).exceptionally(throwable -> {
                 log.error("schedulePicking error", throwable);
@@ -69,7 +76,16 @@ public class MockOrderPickingScheduler {
         sleep(new Random().nextInt(10, 50));
     }
 
-    private void execute(WorkStationVO workStation) {
+    private boolean hasProcessingContainers(WorkStationVO workStation) {
+        WorkStationVO.WorkLocationArea workLocationArea = workStation.getWorkLocationArea();
+        return workLocationArea != null
+                && !ObjectUtils.isEmpty(workLocationArea.getProcessingContainers());
+    }
+
+    private void execute(WorkStationVO workStation, boolean hasProcessingTasks) {
+        if (workStation.getPutWallArea() == null) {
+            return;
+        }
         workStation.getPutWallArea().getPutWallViews()
                 .forEach(putWallView -> {
                     putWallView.getPutWallSlots().forEach(putWallSlotDTO -> {
@@ -80,7 +96,8 @@ public class MockOrderPickingScheduler {
                             stationService.execute(workStation.getWorkStationId(), ApiCodeEnum.INPUT, putWallSlotDTO.getPutWallSlotCode());
                             stationService.execute(workStation.getWorkStationId(), ApiCodeEnum.INPUT, UUID.randomUUID());
 
-                        } else if (putWallSlotDTO.getPutWallSlotStatus() == PutWallSlotStatusEnum.DISPATCH) {
+                        } else if (putWallSlotDTO.getPutWallSlotStatus() == PutWallSlotStatusEnum.DISPATCH
+                                && hasProcessingTasks) {
                             stationService.execute(workStation.getWorkStationId(), ApiCodeEnum.TAP_PUT_WALL_SLOT,
                                     Map.of("putWallSlotCode", putWallSlotDTO.getPutWallSlotCode()));
                         } else if (putWallSlotDTO.getPutWallSlotStatus() == PutWallSlotStatusEnum.WAITING_SEAL) {
@@ -106,12 +123,15 @@ public class MockOrderPickingScheduler {
             return "";
         }
 
-        List<WorkStationVO.SkuArea.SkuTaskInfo> pickingViews = skuArea.getPickingViews();
-        if (ObjectUtils.isEmpty(pickingViews)) {
+        List<WorkStationVO.SkuArea.SkuTaskInfo> views = skuArea.getOperationViews();
+        if (ObjectUtils.isEmpty(views)) {
+            views = skuArea.getPickingViews();
+        }
+        if (ObjectUtils.isEmpty(views) || views.get(0).getSkuMainDataDTO() == null) {
             return "";
         }
 
-        return pickingViews.getFirst().getSkuMainDataDTO().getSkuCode();
+        return views.get(0).getSkuMainDataDTO().getSkuCode();
     }
 
 }

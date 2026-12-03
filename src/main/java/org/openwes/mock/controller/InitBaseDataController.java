@@ -67,14 +67,14 @@ public class InitBaseDataController {
         if (warehouses.isEmpty()) {
             throw new RuntimeException("No available warehouse found");
         }
-        String warehouseCode = (String) warehouses.getFirst().get("warehouseCode");
+        String warehouseCode = (String) warehouses.get(0).get("warehouseCode");
 
         // 再查询容器规格信息
-        List<Map<String, Object>> containerSpecs = databaseQueryService.queryContainerSpecs();
+        List<Map<String, Object>> containerSpecs = databaseQueryService.queryContainerSpecs(warehouseCode);
         if (containerSpecs.isEmpty()) {
             throw new RuntimeException("No available container spec found");
         }
-        String containerSpecCode = (String) containerSpecs.getFirst().get("containerSpecCode");
+        String containerSpecCode = (String) containerSpecs.get(0).get("containerSpecCode");
 
         request.setWarehouseCode(warehouseCode);
         request.setContainerSpecCode(containerSpecCode);
